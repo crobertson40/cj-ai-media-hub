@@ -8,7 +8,15 @@
 	"main": "src/index.ts",
 	"compatibility_date": "2026-07-02",
 	"compatibility_flags": ["nodejs_compat"],
-	"observability": {
-		"enabled": true,
+	"observability": { "enabled": false },
+	"preview_urls": false,
+	"vars": { "GITHUB_OWNER_ID": "214896301" },
+	"durable_objects": {
+		"bindings": [{ "name": "HUB", "class_name": "Hub" }],
 	},
+	"migrations": [{ "tag": "hub-v1", "new_sqlite_classes": ["Hub"] }],
+	"kv_namespaces": [
+		// Local emulation only. Set this to the production namespace ID before deploying.
+		{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" },
+	],
 }

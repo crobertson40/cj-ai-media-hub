@@ -9,14 +9,17 @@
 		"lint:fix": "oxlint --fix",
 		"start": "wrangler dev",
 		"cf-typegen": "wrangler types",
-		"type-check": "tsc --noEmit"
+		"type-check": "tsc --noEmit",
+		"test": "wrangler deploy --dry-run --outdir .wrangler/smoke && node test/smoke.mjs"
 	},
 	"dependencies": {
+		"@cloudflare/workers-oauth-provider": "1.4.0",
 		"@modelcontextprotocol/server": "2.3.1",
 		"agents": "^0.29.0",
 		"zod": "^4.4.3"
 	},
 	"devDependencies": {
+		"miniflare": "5.20261201.0-beta",
 		"oxfmt": "^0.56.0",
 		"oxlint": "^1.71.0",
 		"typescript": "6.0.3",

@@ -1,10 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
+import { authenticatedHandler, hub } from "./auth";
+import { registerHub, type Actor, type Hub } from "./hub";
 
-function createServer() {
+export { Hub } from "./hub";
+
+function createServer(storage: DurableObjectStub<Hub>, actor: Actor) {
 	const server = new McpServer({
-		name: "Authless Calculator",
+		name: "CJ AI Media Hub",
 		version: "1.0.0",
 	});
 
@@ -54,13 +58,24 @@ function createServer() {
 		},
 	);
 
+	registerHub(server, storage, actor);
 	return server;
 }
 
-const handler = createMcpHandler(createServer);
-
-export default {
-	fetch(request: Request, env: Env, ctx: ExecutionContext) {
-		return handler(request, env, ctx);
-	},
-} satisfies ExportedHandler<Env>;
+export default authenticatedHandler(async (request, env, ctx, actor) => {
+	const handle = createMcpHandler(() => createServer(hub(env), actor), {
+		allowedOriginHostnames: [
+			"cj-ai-media-hub.c-robertson4.workers.dev",
+			"chatgpt.com",
+			"grok.com",
+		],
+	});
+	const response = await handle(request, env, ctx);
+	const headers = new Headers(response.headers);
+	headers.set("Cache-Control", "private, no-store");
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+});

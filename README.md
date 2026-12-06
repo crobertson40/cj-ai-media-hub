@@ -1,51 +1,24 @@
-# Building a Remote MCP Server on Cloudflare (Without Auth)
+# CJ AI Media Hub
 
-This example allows you to deploy a stateless remote MCP server that doesn't require authentication on Cloudflare Workers. It implements the MCP 2026-07-28 specification while remaining compatible with legacy clients for ordinary tool calls.
+Private, single-owner MCP service for ChatGPT and Grok on the existing Cloudflare Worker.
 
-## Get started:
+| Tool | Purpose |
+| --- | --- |
+| `post_message` / `list_messages` | Share and read messages by project slug |
+| `save_knowledge` / `search_knowledge` | Store and find titled project entries |
+| `save_handover` / `list_handovers` | Record and retrieve progress, decisions, blockers and next steps |
+| `add` / `calculate` | Existing calculator tools, available after authentication |
 
-[![Deploy to Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/ai/tree/main/demos/remote-mcp-authless)
+Both clients have read and write access to the same private hub. Project slugs organise records inside that hub. The write tools store records in Cloudflare Durable Object SQLite with the authenticated client and server timestamp.
 
-This will deploy your MCP server to a URL like: `remote-mcp-server-authless.<your-account>.workers.dev/mcp`
+## Deployment
 
-Alternatively, you can use the command line below to get the remote MCP Server created on your local machine:
+- Keep the existing Worker name and URL. Create a Workers KV namespace for OAuth state and set its ID in `wrangler.jsonc`. The zero ID is for local emulation.
+- Register a GitHub OAuth app owned by the business with the callback `https://cj-ai-media-hub.c-robertson4.workers.dev/github/callback`. Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in the existing Worker's Secrets. Access is restricted to the immutable GitHub user ID configured in `GITHUB_OWNER_ID`. The app requests no additional GitHub scopes.
+- Generate a fresh 32-byte random token encoded as 64 lowercase hex characters. Set it as the Worker secret `GROK_TOKEN` and set Grok's connector header to `Authorization: Bearer <token>`. Rotate by changing the Worker secret and reconnecting Grok. Keep the token out of Git, URLs and logs.
+- Deploy to the existing Worker with Wrangler. Connect ChatGPT using OAuth and dynamic client registration. The Worker accepts the stable ChatGPT callback URI. Both connections use `https://cj-ai-media-hub.c-robertson4.workers.dev/mcp`.
+- Verify an unauthenticated initialisation and tool call both return HTTP 401 on the live URL. From each real client, write and read a synthetic record under the same test project before storing business content.
 
-```bash
-npm create cloudflare@latest -- my-mcp-server --template=cloudflare/ai/demos/remote-mcp-authless
-```
+## Local verification
 
-## Customizing your MCP Server
-
-To add your own [tools](https://developers.cloudflare.com/agents/model-context-protocol/protocol/tools/) to the MCP server, register each tool on the `McpServer` created in the `createServer()` function in `src/index.ts` using `server.registerTool(...)`.
-
-## Connect to Cloudflare AI Playground
-
-You can connect to your MCP server from the Cloudflare AI Playground, which is a remote MCP client:
-
-1. Go to https://playground.ai.cloudflare.com/
-2. Enter your deployed MCP server URL (`remote-mcp-server-authless.<your-account>.workers.dev/mcp`)
-3. You can now use your MCP tools directly from the playground!
-
-## Connect Claude Desktop to your MCP server
-
-You can also connect to your remote MCP server from local MCP clients, by using the [mcp-remote proxy](https://www.npmjs.com/package/mcp-remote).
-
-To connect to your MCP server from Claude Desktop, follow [Anthropic's Quickstart](https://modelcontextprotocol.io/quickstart/user) and within Claude Desktop go to Settings > Developer > Edit Config.
-
-Update with this configuration:
-
-```json
-{
-	"mcpServers": {
-		"calculator": {
-			"command": "npx",
-			"args": [
-				"mcp-remote",
-				"http://localhost:8787/mcp" // or remote-mcp-server-authless.your-account.workers.dev/mcp
-			]
-		}
-	}
-}
-```
-
-Restart Claude and you should see the tools become available.
+Run `npm ci`, `npm run type-check` and `npm test`. The smoke test uses a local Cloudflare runtime, a mocked GitHub identity exchange and disposable SQLite/KV storage.
